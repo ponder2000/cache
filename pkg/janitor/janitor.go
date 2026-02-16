@@ -1,9 +1,7 @@
 package janitor
 
 import (
-	"fmt"
 	"log"
-	"os"
 	"sync"
 	"time"
 
@@ -12,17 +10,16 @@ import (
 
 type Janitor struct {
 	sync.RWMutex
-	*log.Logger
 
+	logger *log.Logger
 	caches []container.Cacher
 }
 
-func newJanitor(janitorIndex int) *Janitor {
-	j := &Janitor{
-		Logger: log.New(os.Stdout, fmt.Sprintf("[Janitor [%d]] ", janitorIndex), log.Lmsgprefix|log.Ldate|log.Ltime),
+func newJanitor(logger *log.Logger) *Janitor {
+	return &Janitor{
+		logger: logger,
 		caches: make([]container.Cacher, 0),
 	}
-	return j
 }
 
 func (j *Janitor) run(tickerInterval time.Duration) {
@@ -33,12 +30,11 @@ func (j *Janitor) run(tickerInterval time.Duration) {
 		j.RLock()
 		for _, cache := range j.caches {
 			_ = cache.Purge()
-			//j.Printf("purged %d items from %p", purgedItem, cache)
 		}
 		j.RUnlock()
 
-		if len(ticker.C) > 0 {
-			j.Println("Unhealthy Janitor option. Ticker rate is more than cache purging rate")
+		if len(ticker.C) > 0 && j.logger != nil {
+			j.logger.Println("Unhealthy Janitor option. Ticker rate is more than cache purging rate")
 		}
 	}
 }

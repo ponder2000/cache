@@ -2,7 +2,6 @@ package janitor
 
 import (
 	"log"
-	"os"
 	"sync"
 
 	"github.com/ponder2000/cache/pkg/container"
@@ -10,15 +9,15 @@ import (
 
 type Pool struct {
 	sync.RWMutex
-	*log.Logger
 
+	logger   *log.Logger
 	option   *ConfigOption
 	janitors []*Janitor
 }
 
 func NewJanitorPool(option *ConfigOption) *Pool {
 	return &Pool{
-		Logger:   log.New(os.Stdout, "[Janitor pool] ", log.Lmsgprefix|log.Ldate|log.Ltime),
+		logger:   option.logger,
 		option:   option,
 		janitors: make([]*Janitor, 0),
 	}
@@ -28,12 +27,14 @@ func (jp *Pool) RegisterCache(cache container.Cacher) {
 	lastJanitor := jp.getCurrentJanitor()
 	if lastJanitor == nil || !lastJanitor.hasCapacity(jp.option.cachePerJanitor) {
 
-		lastJanitor = newJanitor(len(jp.janitors))
+		lastJanitor = newJanitor(jp.logger)
 		jp.Lock()
 		jp.janitors = append(jp.janitors, lastJanitor)
 		jp.Unlock()
 
-		jp.Println("Created a new Janitor, total janitors =", len(jp.janitors))
+		if jp.logger != nil {
+			jp.logger.Println("Created a new Janitor, total janitors =", len(jp.janitors))
+		}
 
 		lastJanitor.registerCache(cache)
 		go lastJanitor.run(jp.option.tickerInterval)
