@@ -3,8 +3,8 @@ package container
 import (
 	"time"
 
-	"github.com/ponder2000/cache/pkg/container/keyvalue"
-	"github.com/ponder2000/cache/pkg/container/list"
+	"github.com/ponder2000/cache/v2/pkg/container/keyvalue"
+	"github.com/ponder2000/cache/v2/pkg/container/list"
 )
 
 // any struct implementing this interfaces can be used as a cache store
@@ -30,6 +30,7 @@ type MapCacher interface {
 	Add(string, any) error
 	Set(string, any) error
 	Get(string) (any, error)
+	Delete(string) error
 	GetUnexpired() (map[string]any, error)
 }
 

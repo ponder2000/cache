@@ -4,7 +4,7 @@ import (
 	"log"
 	"sync"
 
-	"github.com/ponder2000/cache/pkg/container"
+	"github.com/ponder2000/cache/v2/pkg/container"
 )
 
 type Pool struct {
@@ -41,6 +41,17 @@ func (jp *Pool) RegisterCache(cache container.Cacher) {
 	} else {
 		lastJanitor.registerCache(cache)
 	}
+}
+
+// Close stops all janitor goroutines and clears the pool.
+func (jp *Pool) Close() {
+	jp.Lock()
+	defer jp.Unlock()
+
+	for _, j := range jp.janitors {
+		j.stop()
+	}
+	jp.janitors = nil
 }
 
 func (jp *Pool) getCurrentJanitor() *Janitor {

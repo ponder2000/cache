@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ponder2000/cache/pkg/core"
+	"github.com/ponder2000/cache/v2/pkg/core"
 )
 
 type listCache struct {
@@ -18,6 +18,10 @@ func NewListCache(expirationDuration time.Duration) *listCache {
 	return &listCache{items: []*core.Item{}, expirationDuration: expirationDuration}
 }
 
+// unsafeGetLatestExpirationIndex returns the index of the last expired item
+// from the front of the list. Returns -1 if no items are expired.
+// Assumes items are ordered by creation time (FIFO) and share the same TTL,
+// so items at the front always expire first.
 func (l *listCache) unsafeGetLatestExpirationIndex() int {
 	expirationTime := time.Now()
 	expirationIndex := -1
@@ -32,16 +36,20 @@ func (l *listCache) unsafeGetLatestExpirationIndex() int {
 }
 
 func (l *listCache) Purge() int {
-	l.RLock()
+	l.Lock()
+	defer l.Unlock()
+
 	expirationIndex := l.unsafeGetLatestExpirationIndex()
-	l.RUnlock()
 	if expirationIndex < 0 {
 		return 0
 	}
 
-	l.Lock()
+	// Nil out pointers in the purged portion to allow GC of Item objects,
+	// since the underlying array still holds these references after re-slicing.
+	for i := 0; i <= expirationIndex; i++ {
+		l.items[i] = nil
+	}
 	l.items = l.items[expirationIndex+1:]
-	l.Unlock()
 	return expirationIndex + 1
 }
 
@@ -61,15 +69,16 @@ func (l *listCache) SizeAll() int {
 }
 
 func (l *listCache) Add(d any) error {
-	if item, e := core.NewItemPtr(d, l.expirationDuration); e != nil {
+	item, e := core.NewItemPtr(d, l.expirationDuration)
+	if e != nil {
 		return e
-	} else {
-		l.Lock()
-		defer l.Unlock()
-
-		l.items = append(l.items, item)
-		return nil
 	}
+
+	l.Lock()
+	defer l.Unlock()
+
+	l.items = append(l.items, item)
+	return nil
 }
 
 func (l *listCache) GetUnexpired() ([]any, error) {
@@ -78,8 +87,9 @@ func (l *listCache) GetUnexpired() ([]any, error) {
 
 	latestExpiredIndex := l.unsafeGetLatestExpirationIndex()
 
-	res := make([]any, 0)
-	for _, item := range l.items[latestExpiredIndex+1:] {
+	remaining := l.items[latestExpiredIndex+1:]
+	res := make([]any, 0, len(remaining))
+	for _, item := range remaining {
 		res = append(res, item.GetData())
 	}
 

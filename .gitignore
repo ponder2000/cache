@@ -19,4 +19,11 @@
 
 # Go workspace file
 go.work
+
+# Coverage reports
+coverage.html
+
+# IDE / OS
+.DS_Store
+
 CLAUDE.md

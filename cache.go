@@ -3,11 +3,11 @@ package cache
 import (
 	"time"
 
-	"github.com/ponder2000/cache/pkg/container"
-	"github.com/ponder2000/cache/pkg/janitor"
+	"github.com/ponder2000/cache/v2/pkg/container"
+	"github.com/ponder2000/cache/v2/pkg/janitor"
 )
 
-func NewJanitorConfigOption(cachePerJanitor int, tickerInterval time.Duration) *janitor.ConfigOption {
+func NewJanitorConfigOption(cachePerJanitor int, tickerInterval time.Duration) (*janitor.ConfigOption, error) {
 	return janitor.NewConfigOption(cachePerJanitor, tickerInterval)
 }
 
